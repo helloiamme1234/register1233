@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Press if u must</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #89d957; overflow: hidden; }
+  body { position: relative; }
+  .stage {
+    position: absolute; left: 50%; top: 50%; width: 1366px; height: 768px;
+    background: linear-gradient(to right, #89d957, #c9e265);
+    transform: translate(-50%, -50%);
+    transform-origin: center center;
+  }
+  .stage img { position: absolute; display: block; }
+  .figure { left: 448px; top: 77px; width: 470px; height: 614px; }
+  .toilet { left: 606px; top: -7px; width: 310px; height: 529px; }
+  .strip  { left: 25px; top: 533px; width: 546px; height: 158px; }
+  .press {
+    position: absolute; left: 25px; top: 533px; width: 546px; height: 158px;
+    border: 0; padding: 0; margin: 0; background: transparent; cursor: pointer;
+    border-radius: 80px;
+  }
+  .press:focus-visible { outline: 4px solid #000; outline-offset: 4px; }
+  .label {
+    position: absolute; left: 194px; top: 577px; width: 207px; height: 35px;
+    font-family: Arial, Helvetica, sans-serif; font-size: 29.33px; line-height: 35px;
+    text-align: center; color: #000; pointer-events: none; margin: 0;
+  }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <img class="figure" src="_assets/MAG9slvQoJU/1" alt="">
+  <img class="toilet" src="_assets/MAEFz6RH9h0/1" alt="">
+  <img class="strip" src="_assets/MAFHg0JTam0/1" alt="">
+  <p class="label">Press if u must</p>
+  <button class="press" id="press" type="button" aria-label="Press if u must"></button>
+</div>
+<script>
+(function () {
+  var ctx = null;
+
+  function getCtx() {
+    if (!ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      ctx = new AC();
+    }
+    if (ctx.state === 'suspended') ctx.resume();
+    return ctx;
+  }
+
+  // A synthesised fart: a low, buzzy burst of noise with a wobbling pitch
+  // and a few sputters, so no audio file is needed.
+  function fart() {
+    var c = getCtx();
+    if (!c) return;
+    var t0 = c.currentTime + 0.02;
+    var dur = 1.3 + Math.random() * 0.4;
+
+    var master = c.createGain();
+    master.gain.value = 0.9;
+    master.connect(c.destination);
+
+    // Body: sawtooth through a low-pass, pitch drifting down
+    var osc = c.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(95, t0);
+    osc.frequency.exponentialRampToValueAtTime(60, t0 + dur);
+    var wobble = c.createOscillator();
+    wobble.frequency.value = 22;
+    var wobbleGain = c.createGain();
+    wobbleGain.gain.value = 9;
+    wobble.connect(wobbleGain);
+    wobbleGain.connect(osc.frequency);
+
+    var lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 420;
+    lp.Q.value = 6;
+
+    // Rumble: shaped noise for the texture
+    var len = Math.floor(c.sampleRate * dur);
+    var buf = c.createBuffer(1, len, c.sampleRate);
+    var data = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    var noise = c.createBufferSource();
+    noise.buffer = buf;
+    var bp = c.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 260;
+    bp.Q.value = 1.2;
+
+    var bodyGain = c.createGain();
+    bodyGain.gain.setValueAtTime(0.0001, t0);
+    bodyGain.gain.exponentialRampToValueAtTime(0.9, t0 + 0.06);
+    bodyGain.gain.setValueAtTime(0.75, t0 + dur * 0.55);
+    bodyGain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+    var noiseGain = c.createGain();
+    noiseGain.gain.setValueAtTime(0.0001, t0);
+    noiseGain.gain.exponentialRampToValueAtTime(0.55, t0 + 0.05);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+    // Sputters: quick dips in level across the sound
+    var sputter = c.createGain();
+    sputter.gain.setValueAtTime(1, t0);
+    var bursts = 3 + Math.floor(Math.random() * 3);
+    for (var b = 0; b < bursts; b++) {
+      var st = t0 + 0.12 + Math.random() * (dur - 0.3);
+      sputter.gain.setValueAtTime(0.25, st);
+      sputter.gain.linearRampToValueAtTime(1, st + 0.05);
+    }
+
+    osc.connect(lp);
+    lp.connect(bodyGain);
+    noise.connect(bp);
+    bp.connect(noiseGain);
+    bodyGain.connect(sputter);
+    noiseGain.connect(sputter);
+    sputter.connect(master);
+
+    osc.start(t0); wobble.start(t0);
+    noise.start(t0);
+    osc.stop(t0 + dur); wobble.stop(t0 + dur); noise.stop(t0 + dur);
+  }
+
+  var btn = document.getElementById('press');
+  btn.addEventListener('click', fart);
+
+  // Scale the 1366×768 stage to fit any window
+  var stage = document.getElementById('stage');
+  function fit() {
+    var s = Math.min(window.innerWidth / 1366, window.innerHeight / 768);
+    stage.style.transform = 'translate(-50%, -50%) scale(' + s + ')';
+  }
+  window.addEventListener('resize', fit);
+  fit();
+})();
+</script>
+</body>
+</html>
